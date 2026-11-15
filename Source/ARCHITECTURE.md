@@ -10,7 +10,7 @@ This blueprint defines the phased architecture, data pipeline, baseline Knowledg
 MIKT
 ├── Data/
 │   ├── ASSIST2017.csv                # Raw dataset
-│   ├── ASSIST2009-10SB.csv                # Raw dataset
+│   ├── ASSIST2009-10SB.csv           # Raw dataset
 │   └── processed/                    # Cached Vocabulary, transition graphs, train/val/test splits
 ├── Papers/                           # Reference papers (DKT.pdf, DKVMN.pdf, GKT.pdf)
 └── Source/

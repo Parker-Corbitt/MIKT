@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mikt"
+version = "0.1.0"
+description = "Memory-Integrated Knowledge Tracing (MIKT): Evaluating cognitive memory models across DKT, DKVMN, and GKT architectures."
+readme = "Source/ARCHITECTURE.md"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.5.0",
+    "numpy>=2.0.0",
+    "pandas>=2.2.0",
+    "scikit-learn>=1.5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.8.0",
+]
+
+[project.scripts]
+mikt-run = "Source.run_experiment:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["Source*"]
+
+[tool.mikt]
+dataset = "Data/ASSIST2017.csv"
+architectures = ["dkt", "dkvmn", "gkt"]
+memory_modules = [
+    "no_memory",
+    "ebbinghaus",
+    "wickelgren",
+    "atkinson_shiffrin",
+    "craik_lockhart",
+    "baddeley",
+    "minerva2",
+    "sam",
+    "act_r",
+    "tcm",
+    "anderson_synthesis",
+]
