@@ -1,0 +1,11 @@
+  .idea/inspectionProfiles/
+        .idea/mikt.iml
+        .idea/misc.xml
+        .idea/modules.xml
+        .idea/vcs.xml
+        Data/
+        Source/__pycache__/
+        Source/data/__pycache__/
+        Source/memory/__pycache__/
+        Source/models/__pycache__/
+        Source/trainers/__pycache__/
