@@ -2,14 +2,17 @@
 CLI Experiment Runner for Memory-Integrated Knowledge Tracing (MIKT).
 
 Usage examples:
-    # Run a single baseline model
-    python Source/run_experiment.py --model dkt --memory no_memory --epochs 30
+    # Run a single model + memory pair
+    python Source/run_experiment.py --model dkt --memory ebbinghaus --epochs 30
 
-    # Run all Phase 1 baselines (DKT, DKVMN, GKT with NoMemory)
-    python Source/run_experiment.py --model all --memory no_memory --epochs 30
+    # Run all KT architectures with Ebbinghaus memory
+    python Source/run_experiment.py --model all --memory ebbinghaus --epochs 30
 
-    # Quick 1-batch forward/backward sanity check for all models
-    python Source/run_experiment.py --model all --memory no_memory --smoke_test
+    # Compare multiple memory modules across all architectures
+    python Source/run_experiment.py --model all --memory no_memory,ebbinghaus --epochs 30
+
+    # Quick 1-batch forward/backward sanity check
+    python Source/run_experiment.py --model all --memory ebbinghaus --smoke_test
 """
 from __future__ import annotations
 
@@ -28,6 +31,7 @@ import torch
 
 from Source.config import DataConfig, ModelConfig, TrainConfig
 from Source.data import build_transition_graph, get_dataloaders
+from Source.memory import MEMORY_REGISTRY
 from Source.models import build_kt_model
 from Source.trainers import KTTrainer, move_batch_to_device
 
@@ -40,12 +44,20 @@ def set_seed(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
+def parse_memory_arg(memory_arg: str) -> List[str]:
+    arg = memory_arg.strip().lower()
+    if arg == "all":
+        # Deduplicate aliases like "none" -> "no_memory"
+        return [k for k in MEMORY_REGISTRY.keys() if k != "none"]
+    return [m.strip().lower() for m in arg.split(",") if m.strip()]
+
+
 def run_smoke_test(
     models: List[str],
-    memory_name: str,
+    memories: List[str],
     batch_size: int = 8,
 ) -> None:
-    """Runs a 1-batch forward + backward pass check across all requested KT models."""
+    """Runs a 1-batch forward + backward pass check across all requested (KT x Memory) pairs."""
     data_cfg = DataConfig(batch_size=batch_size)
     train_loader, _, _, info = get_dataloaders(data_cfg)
     adj_matrix = build_transition_graph(
@@ -58,34 +70,35 @@ def run_smoke_test(
     batch_dev = move_batch_to_device(batch, device)
 
     print(f"Running 1-batch smoke test on device={device} (batch_size={batch['skills'].shape[0]}, seq_len={batch['skills'].shape[1]})...")
-    for model_name in models:
-        model_cfg = ModelConfig(model_name=model_name, memory_name=memory_name)
-        model = build_kt_model(model_cfg, num_skills=info["num_skills"], adj_matrix=adj_matrix).to(device)
-        model.train()
+    for memory_name in memories:
+        for model_name in models:
+            model_cfg = ModelConfig(model_name=model_name, memory_name=memory_name)
+            model = build_kt_model(model_cfg, num_skills=info["num_skills"], adj_matrix=adj_matrix).to(device)
+            model.train()
 
-        outputs = model(batch_dev)
-        loss_fn = torch.nn.BCEWithLogitsLoss(reduction="none")
-        eval_mask = outputs["eval_mask"].float()
-        loss = (loss_fn(outputs["logits"], outputs["targets"]) * eval_mask).sum() / eval_mask.sum().clamp(min=1.0)
-        loss.backward()
+            outputs = model(batch_dev)
+            loss_fn = torch.nn.BCEWithLogitsLoss(reduction="none")
+            eval_mask = outputs["eval_mask"].float()
+            loss = (loss_fn(outputs["logits"], outputs["targets"]) * eval_mask).sum() / eval_mask.sum().clamp(min=1.0)
+            loss.backward()
 
-        grad_norm = sum(
-            p.grad.detach().norm().item()
-            for p in model.parameters()
-            if p.grad is not None
-        )
-        n_params = sum(p.numel() for p in model.parameters())
-        print(
-            f"  [OK] {model_name.upper():5s} + {memory_name} | "
-            f"params={n_params:,} | preds={tuple(outputs['preds'].shape)} | "
-            f"loss={loss.item():.4f} | grad_norm_sum={grad_norm:.4f}"
-        )
+            grad_norm = sum(
+                p.grad.detach().norm().item()
+                for p in model.parameters()
+                if p.grad is not None
+            )
+            n_params = sum(p.numel() for p in model.parameters())
+            print(
+                f"  [OK] {model_name.upper():5s} + {memory_name:12s} | "
+                f"params={n_params:,} | preds={tuple(outputs['preds'].shape)} | "
+                f"loss={loss.item():.4f} | grad_norm_sum={grad_norm:.4f}"
+            )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="MIKT Experiment Runner")
     parser.add_argument("--model", type=str, default="all", choices=["dkt", "dkvmn", "gkt", "all"])
-    parser.add_argument("--memory", type=str, default="no_memory")
+    parser.add_argument("--memory", type=str, default="no_memory", help="Memory module name, comma-separated list, or 'all'")
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch_size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-3)
@@ -97,9 +110,10 @@ def main() -> None:
 
     set_seed(args.seed)
     models = ["dkt", "dkvmn", "gkt"] if args.model == "all" else [args.model]
+    memories = parse_memory_arg(args.memory)
 
     if args.smoke_test:
-        run_smoke_test(models=models, memory_name=args.memory, batch_size=min(args.batch_size, 16))
+        run_smoke_test(models=models, memories=memories, batch_size=min(args.batch_size, 16))
         return
 
     data_cfg = DataConfig(batch_size=args.batch_size, seed=args.seed)
@@ -111,22 +125,23 @@ def main() -> None:
     )
 
     summary = []
-    for model_name in models:
-        set_seed(args.seed)
-        model_cfg = ModelConfig(model_name=model_name, memory_name=args.memory)
-        train_cfg = TrainConfig(
-            epochs=args.epochs,
-            learning_rate=args.lr,
-            patience=args.patience,
-            seed=args.seed,
-        )
-        model = build_kt_model(model_cfg, num_skills=info["num_skills"], adj_matrix=adj_matrix)
-        fold_suffix = f"_fold{args.fold}" if args.fold is not None else ""
-        run_name = f"{model_name}_{args.memory}{fold_suffix}"
+    for memory_name in memories:
+        for model_name in models:
+            set_seed(args.seed)
+            model_cfg = ModelConfig(model_name=model_name, memory_name=memory_name)
+            train_cfg = TrainConfig(
+                epochs=args.epochs,
+                learning_rate=args.lr,
+                patience=args.patience,
+                seed=args.seed,
+            )
+            model = build_kt_model(model_cfg, num_skills=info["num_skills"], adj_matrix=adj_matrix)
+            fold_suffix = f"_fold{args.fold}" if args.fold is not None else ""
+            run_name = f"{model_name}_{memory_name}{fold_suffix}"
 
-        trainer = KTTrainer(model=model, train_cfg=train_cfg, run_name=run_name)
-        res = trainer.fit(train_loader, val_loader, test_loader)
-        summary.append((run_name, res["val_metrics"], res["test_metrics"]))
+            trainer = KTTrainer(model=model, train_cfg=train_cfg, run_name=run_name)
+            res = trainer.fit(train_loader, val_loader, test_loader)
+            summary.append((run_name, res["val_metrics"], res["test_metrics"]))
 
     print("\n=== Experiment Summary ===")
     print(f"{'Run':25s} | {'Val AUC':8s} | {'Test AUC':8s} | {'Test ACC':8s} | {'Test RMSE':9s}")

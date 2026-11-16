@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 from Source.memory.base import MemoryModule
+from Source.memory.ebbinghaus import EbbinghausMemory
 from Source.memory.no_memory import NoMemory
 
 MEMORY_REGISTRY = {
     "no_memory": NoMemory,
     "none": NoMemory,
+    "ebbinghaus": EbbinghausMemory,
 }
 
 
@@ -30,4 +32,10 @@ def build_memory_module(
     )
 
 
-__all__ = ["MemoryModule", "NoMemory", "MEMORY_REGISTRY", "build_memory_module"]
+__all__ = [
+    "MemoryModule",
+    "NoMemory",
+    "EbbinghausMemory",
+    "MEMORY_REGISTRY",
+    "build_memory_module",
+]
