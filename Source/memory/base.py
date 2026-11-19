@@ -27,11 +27,18 @@ class MemoryModule(nn.Module):
     Base class for all cognitive memory models in MIKT.
     """
 
-    def __init__(self, state_dim: int, query_dim: int, num_slots: int = 1) -> None:
+    def __init__(
+        self,
+        state_dim: int,
+        query_dim: int,
+        num_slots: int = 1,
+        interaction_dim: Optional[int] = None,
+    ) -> None:
         super().__init__()
         self.state_dim = state_dim
         self.query_dim = query_dim
         self.num_slots = num_slots
+        self.interaction_dim = interaction_dim if interaction_dim is not None else query_dim
 
     def reset_memory(self, batch_size: int, device: torch.device) -> None:
         """

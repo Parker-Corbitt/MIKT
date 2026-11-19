@@ -16,7 +16,7 @@ Hook 2 (on_read) and Hook 3 (on_write) remain exact identity pass-throughs.
 """
 from __future__ import annotations
 
-from typing import Dict
+from typing import Dict, Optional
 
 import torch
 import torch.nn as nn
@@ -36,11 +36,17 @@ class EbbinghausMemory(MemoryModule):
         state_dim: int,
         query_dim: int,
         num_slots: int = 1,
+        interaction_dim: Optional[int] = None,
         init_bias: float = 1.0,
         min_stability: float = 1e-3,
         use_rep_scaling: bool = False,
     ) -> None:
-        super().__init__(state_dim=state_dim, query_dim=query_dim, num_slots=num_slots)
+        super().__init__(
+            state_dim=state_dim,
+            query_dim=query_dim,
+            num_slots=num_slots,
+            interaction_dim=interaction_dim,
+        )
         self.min_stability = min_stability
         self.use_rep_scaling = use_rep_scaling
 

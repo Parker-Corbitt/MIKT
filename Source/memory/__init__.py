@@ -4,11 +4,13 @@ from __future__ import annotations
 from Source.memory.base import MemoryModule
 from Source.memory.ebbinghaus import EbbinghausMemory
 from Source.memory.no_memory import NoMemory
+from Source.memory.sam import SAMMemory
 
 MEMORY_REGISTRY = {
     "no_memory": NoMemory,
     "none": NoMemory,
     "ebbinghaus": EbbinghausMemory,
+    "sam": SAMMemory,
 }
 
 
@@ -36,6 +38,7 @@ __all__ = [
     "MemoryModule",
     "NoMemory",
     "EbbinghausMemory",
+    "SAMMemory",
     "MEMORY_REGISTRY",
     "build_memory_module",
 ]

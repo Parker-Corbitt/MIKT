@@ -29,6 +29,7 @@ def build_kt_model(
             state_dim=model_cfg.hidden_dim,
             query_dim=model_cfg.emb_dim,
             num_slots=1,
+            interaction_dim=model_cfg.emb_dim,
         )
         return DKT(
             num_skills=num_skills,
@@ -45,6 +46,7 @@ def build_kt_model(
             state_dim=model_cfg.dkvmn_value_dim,
             query_dim=model_cfg.dkvmn_key_dim,
             num_slots=model_cfg.dkvmn_num_slots,
+            interaction_dim=model_cfg.dkvmn_value_dim,
         )
         return DKVMN(
             num_skills=num_skills,
@@ -64,6 +66,7 @@ def build_kt_model(
             state_dim=model_cfg.hidden_dim,
             query_dim=model_cfg.emb_dim,
             num_slots=num_skills,
+            interaction_dim=model_cfg.emb_dim,
         )
         return GKT(
             num_skills=num_skills,
