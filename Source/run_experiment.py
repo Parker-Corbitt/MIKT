@@ -144,12 +144,16 @@ def main() -> None:
             summary.append((run_name, res["val_metrics"], res["test_metrics"]))
 
     print("\n=== Experiment Summary ===")
-    print(f"{'Run':25s} | {'Val AUC':8s} | {'Test AUC':8s} | {'Test ACC':8s} | {'Test RMSE':9s}")
-    print("-" * 70)
+    header = (
+        f"{'Run':25s} | {'Val Loss':8s} | {'Val AUC':8s} | {'Val ACC':8s} | {'Val RMSE':8s} | "
+        f"{'Test Loss':9s} | {'Test AUC':8s} | {'Test ACC':8s} | {'Test RMSE':9s}"
+    )
+    print(header)
+    print("-" * len(header))
     for run_name, val_m, test_m in summary:
         print(
-            f"{run_name:25s} | {val_m['auc']:8.4f} | {test_m['auc']:8.4f} | "
-            f"{test_m['acc']:8.4f} | {test_m['rmse']:9.4f}"
+            f"{run_name:25s} | {val_m['loss']:8.4f} | {val_m['auc']:8.4f} | {val_m['acc']:8.4f} | {val_m['rmse']:8.4f} | "
+            f"{test_m['loss']:9.4f} | {test_m['auc']:8.4f} | {test_m['acc']:8.4f} | {test_m['rmse']:9.4f}"
         )
 
 
